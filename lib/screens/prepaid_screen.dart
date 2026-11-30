@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../constants/app_colors.dart';
 import '../constants/app_assets.dart';
 import '../services/prepaid_recharge_service.dart';
+import '../utils/app_helpers.dart';
 import 'recharge_plans_screen.dart';
 
 class PrepaidScreen extends StatefulWidget {
@@ -30,7 +32,9 @@ class _PrepaidScreenState extends State<PrepaidScreen> {
   @override
   void initState() {
     super.initState();
-    _mobileController = TextEditingController(text: widget.initialMobileNumber ?? '');
+    _mobileController = TextEditingController(
+      text: widget.initialMobileNumber ?? '',
+    );
     _selectedOperator = widget.initialOperator;
     _selectedCircle = widget.initialCircle;
     _checkMobileValidity(_mobileController.text);
@@ -42,9 +46,12 @@ class _PrepaidScreenState extends State<PrepaidScreen> {
     super.dispose();
   }
 
+  bool get _canProceed =>
+      _isValidMobile && _selectedOperator != null && _selectedCircle != null;
+
   void _checkMobileValidity(String value) {
     final clean = value.trim();
-    final isValid = clean.length == 10 && RegExp(r'^[6-9]\d{9}$').hasMatch(clean);
+    final isValid = clean.length == 10 && RegExp(r'^\d{10}$').hasMatch(clean);
     if (isValid != _isValidMobile) {
       setState(() {
         _isValidMobile = isValid;
@@ -56,38 +63,30 @@ class _PrepaidScreenState extends State<PrepaidScreen> {
     setState(() {
       _selectedOperator = operator;
     });
-    _checkAndNavigate();
   }
 
   void _onCircleSelected(String circle) {
     setState(() {
       _selectedCircle = circle;
     });
-    _checkAndNavigate();
   }
 
-  void _checkAndNavigate() {
-    if (_isValidMobile && _selectedOperator != null && _selectedCircle != null) {
-      // Allow modal bottom sheet to close smoothly before navigating
-      Future.delayed(const Duration(milliseconds: 250), () {
-        if (!mounted) return;
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => RechargePlansScreen(
-              mobileNumber: _mobileController.text.trim(),
-              operator: _selectedOperator!,
-              circle: _selectedCircle!,
-            ),
-          ),
-        ).then((_) {
-          // Keep state preserved when popping back
-          if (mounted) {
-            setState(() {});
-          }
-        });
-      });
-    }
+  void _onContinuePressed() {
+    if (!_canProceed) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => RechargePlansScreen(
+          mobileNumber: _mobileController.text.trim(),
+          operator: _selectedOperator!,
+          circle: _selectedCircle!,
+        ),
+      ),
+    ).then((_) {
+      if (mounted) {
+        setState(() {});
+      }
+    });
   }
 
   void _showOperatorBottomSheet() {
@@ -155,7 +154,10 @@ class _PrepaidScreenState extends State<PrepaidScreen> {
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(4),
@@ -184,11 +186,16 @@ class _PrepaidScreenState extends State<PrepaidScreen> {
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: _isValidMobile ? const Color(0xFF66BFBF) : const Color(0xFFE4F1F1),
+                    color: _isValidMobile
+                        ? const Color(0xFF66BFBF)
+                        : const Color(0xFFE4F1F1),
                     width: 1.2,
                   ),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 child: Row(
                   children: [
                     Expanded(
@@ -239,11 +246,10 @@ class _PrepaidScreenState extends State<PrepaidScreen> {
                     ),
                     InkWell(
                       onTap: () {
-                        // Quick demo helper to fill test number
-                        if (_mobileController.text.isEmpty) {
-                          _mobileController.text = '6523568565';
-                          _checkMobileValidity('6523568565');
-                        }
+                        AppHelpers.showFeatureSnackBar(
+                          context,
+                          'Contact Picker',
+                        );
                       },
                       borderRadius: BorderRadius.circular(20),
                       child: const Padding(
@@ -259,92 +265,118 @@ class _PrepaidScreenState extends State<PrepaidScreen> {
                 ),
               ),
 
-              // Operator & Circle Fields (ONLY when valid 10-digit number is entered)
-              if (_isValidMobile) ...[
-                const SizedBox(height: 16),
+              const SizedBox(height: 16),
 
-                // Select Operator field (Reference Image 4)
-                InkWell(
-                  onTap: _showOperatorBottomSheet,
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    height: 52,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: const Color(0xFFE4F1F1),
-                        width: 1.2,
-                      ),
-                    ),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          _selectedOperator ?? 'Select Operator',
-                          style: TextStyle(
-                            color: _selectedOperator != null
-                                ? const Color(0xFF173D43)
-                                : const Color(0xFF7B8790),
-                            fontSize: 15,
-                            fontWeight: _selectedOperator != null
-                                ? FontWeight.w600
-                                : FontWeight.w400,
-                          ),
-                        ),
-                        const Icon(
-                          Icons.keyboard_arrow_down,
-                          color: Color(0xFF7B8790),
-                          size: 22,
-                        ),
-                      ],
+              // Select Operator field (always visible)
+              InkWell(
+                onTap: _showOperatorBottomSheet,
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: _selectedOperator != null
+                          ? const Color(0xFF66BFBF)
+                          : const Color(0xFFE4F1F1),
+                      width: 1.2,
                     ),
                   ),
-                ),
-
-                const SizedBox(height: 16),
-
-                // Select Circle field (Reference Image 4)
-                InkWell(
-                  onTap: _showCircleBottomSheet,
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    height: 52,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: const Color(0xFFE4F1F1),
-                        width: 1.2,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        _selectedOperator ?? 'Select Operator',
+                        style: TextStyle(
+                          color: _selectedOperator != null
+                              ? const Color(0xFF173D43)
+                              : const Color(0xFF7B8790),
+                          fontSize: 15,
+                          fontWeight: _selectedOperator != null
+                              ? FontWeight.w600
+                              : FontWeight.w400,
+                        ),
                       ),
-                    ),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          _selectedCircle ?? 'Select Circle',
-                          style: TextStyle(
-                            color: _selectedCircle != null
-                                ? const Color(0xFF173D43)
-                                : const Color(0xFF7B8790),
-                            fontSize: 15,
-                            fontWeight: _selectedCircle != null
-                                ? FontWeight.w600
-                                : FontWeight.w400,
-                          ),
-                        ),
-                        const Icon(
-                          Icons.keyboard_arrow_down,
-                          color: Color(0xFF7B8790),
-                          size: 22,
-                        ),
-                      ],
-                    ),
+                      const Icon(
+                        Icons.keyboard_arrow_down,
+                        color: Color(0xFF7B8790),
+                        size: 22,
+                      ),
+                    ],
                   ),
                 ),
-              ],
+              ),
+
+              const SizedBox(height: 16),
+
+              // Select Circle field (always visible)
+              InkWell(
+                onTap: _showCircleBottomSheet,
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: _selectedCircle != null
+                          ? const Color(0xFF66BFBF)
+                          : const Color(0xFFE4F1F1),
+                      width: 1.2,
+                    ),
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        _selectedCircle ?? 'Select Circle',
+                        style: TextStyle(
+                          color: _selectedCircle != null
+                              ? const Color(0xFF173D43)
+                              : const Color(0xFF7B8790),
+                          fontSize: 15,
+                          fontWeight: _selectedCircle != null
+                              ? FontWeight.w600
+                              : FontWeight.w400,
+                        ),
+                      ),
+                      const Icon(
+                        Icons.keyboard_arrow_down,
+                        color: Color(0xFF7B8790),
+                        size: 22,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 24),
+
+              // Continue Button (enabled only when all 3 fields are valid)
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton(
+                  onPressed: _canProceed ? _onContinuePressed : null,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF66BFBF),
+                    disabledBackgroundColor: const Color(0xFFE4F1F1),
+                    foregroundColor: Colors.white,
+                    disabledForegroundColor: const Color(0xFF7B8790),
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: const Text(
+                    'Continue',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -364,10 +396,12 @@ class _OperatorSelectionBottomSheet extends StatefulWidget {
   });
 
   @override
-  State<_OperatorSelectionBottomSheet> createState() => _OperatorSelectionBottomSheetState();
+  State<_OperatorSelectionBottomSheet> createState() =>
+      _OperatorSelectionBottomSheetState();
 }
 
-class _OperatorSelectionBottomSheetState extends State<_OperatorSelectionBottomSheet> {
+class _OperatorSelectionBottomSheetState
+    extends State<_OperatorSelectionBottomSheet> {
   final TextEditingController _searchController = TextEditingController();
   List<String> _filteredOperators = PrepaidRechargeService.operators;
 
@@ -383,7 +417,9 @@ class _OperatorSelectionBottomSheetState extends State<_OperatorSelectionBottomS
         _filteredOperators = PrepaidRechargeService.operators;
       } else {
         _filteredOperators = PrepaidRechargeService.operators
-            .where((op) => op.toLowerCase().contains(query.toLowerCase().trim()))
+            .where(
+              (op) => op.toLowerCase().contains(query.toLowerCase().trim()),
+            )
             .toList();
       }
     });
@@ -448,10 +484,7 @@ class _OperatorSelectionBottomSheetState extends State<_OperatorSelectionBottomS
               ),
               decoration: const InputDecoration(
                 hintText: 'Search Operator...',
-                hintStyle: TextStyle(
-                  color: Color(0xFF94A3B8),
-                  fontSize: 14,
-                ),
+                hintStyle: TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
                 border: InputBorder.none,
                 isDense: true,
                 contentPadding: EdgeInsets.symmetric(vertical: 12),
@@ -466,10 +499,8 @@ class _OperatorSelectionBottomSheetState extends State<_OperatorSelectionBottomS
             child: ListView.separated(
               shrinkWrap: true,
               itemCount: _filteredOperators.length,
-              separatorBuilder: (context, index) => const Divider(
-                height: 1,
-                color: Color(0xFFF1F5F9),
-              ),
+              separatorBuilder: (context, index) =>
+                  const Divider(height: 1, color: Color(0xFFF1F5F9)),
               itemBuilder: (context, index) {
                 final op = _filteredOperators[index];
                 final isSelected = op == widget.selectedOperator;
@@ -481,9 +512,13 @@ class _OperatorSelectionBottomSheetState extends State<_OperatorSelectionBottomS
                     child: Text(
                       op,
                       style: TextStyle(
-                        color: isSelected ? const Color(0xFF66BFBF) : const Color(0xFF173D43),
+                        color: isSelected
+                            ? const Color(0xFF66BFBF)
+                            : const Color(0xFF173D43),
                         fontSize: 15,
-                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                        fontWeight: isSelected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
                       ),
                     ),
                   ),
@@ -508,10 +543,12 @@ class _CircleSelectionBottomSheet extends StatefulWidget {
   });
 
   @override
-  State<_CircleSelectionBottomSheet> createState() => _CircleSelectionBottomSheetState();
+  State<_CircleSelectionBottomSheet> createState() =>
+      _CircleSelectionBottomSheetState();
 }
 
-class _CircleSelectionBottomSheetState extends State<_CircleSelectionBottomSheet> {
+class _CircleSelectionBottomSheetState
+    extends State<_CircleSelectionBottomSheet> {
   final TextEditingController _searchController = TextEditingController();
   List<String> _filteredCircles = PrepaidRechargeService.circles;
 
@@ -592,10 +629,7 @@ class _CircleSelectionBottomSheetState extends State<_CircleSelectionBottomSheet
               ),
               decoration: const InputDecoration(
                 hintText: 'Search Circle...',
-                hintStyle: TextStyle(
-                  color: Color(0xFF94A3B8),
-                  fontSize: 14,
-                ),
+                hintStyle: TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
                 border: InputBorder.none,
                 isDense: true,
                 contentPadding: EdgeInsets.symmetric(vertical: 12),
@@ -610,10 +644,8 @@ class _CircleSelectionBottomSheetState extends State<_CircleSelectionBottomSheet
             child: ListView.separated(
               shrinkWrap: true,
               itemCount: _filteredCircles.length,
-              separatorBuilder: (context, index) => const Divider(
-                height: 1,
-                color: Color(0xFFF1F5F9),
-              ),
+              separatorBuilder: (context, index) =>
+                  const Divider(height: 1, color: Color(0xFFF1F5F9)),
               itemBuilder: (context, index) {
                 final circle = _filteredCircles[index];
                 final isSelected = circle == widget.selectedCircle;
@@ -625,9 +657,13 @@ class _CircleSelectionBottomSheetState extends State<_CircleSelectionBottomSheet
                     child: Text(
                       circle,
                       style: TextStyle(
-                        color: isSelected ? const Color(0xFF66BFBF) : const Color(0xFF173D43),
+                        color: isSelected
+                            ? const Color(0xFF66BFBF)
+                            : const Color(0xFF173D43),
                         fontSize: 15,
-                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                        fontWeight: isSelected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
                       ),
                     ),
                   ),

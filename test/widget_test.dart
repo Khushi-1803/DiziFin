@@ -126,38 +126,62 @@ void main() {
     expect(find.text('Please enter your feedback before submitting'), findsNothing);
   });
 
-  testWidgets('PrepaidScreen renders and validates mobile number', (WidgetTester tester) async {
+  testWidgets('PrepaidScreen shows all 3 fields immediately and navigates on Continue', (WidgetTester tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: PrepaidScreen(),
       ),
     );
 
+    // All three fields and Continue button visible immediately
     expect(find.text('Prepaid'), findsOneWidget);
     expect(find.text('Secured By '), findsOneWidget);
     expect(find.text('Enter 10 digit mobile number'), findsOneWidget);
-    expect(find.text('Select Operator'), findsNothing);
-    expect(find.text('Select Circle'), findsNothing);
-
-    // Enter invalid / partial number
-    await tester.enterText(find.byType(TextField), '98765');
-    await tester.pump();
-    expect(find.text('Select Operator'), findsNothing);
-
-    // Enter valid 10-digit number
-    await tester.enterText(find.byType(TextField), '6523568565');
-    await tester.pumpAndSettle();
-    expect(find.text('Mobile Number'), findsOneWidget);
     expect(find.text('Select Operator'), findsOneWidget);
     expect(find.text('Select Circle'), findsOneWidget);
+    expect(find.text('Continue'), findsOneWidget);
 
-    // Tap Select Operator
+    // Continue disabled initially
+    ElevatedButton continueBtn = tester.widget<ElevatedButton>(find.byType(ElevatedButton));
+    expect(continueBtn.onPressed, isNull);
+
+    // Enter any 10-digit number
+    await tester.enterText(find.byType(TextField), '1234567890');
+    await tester.pumpAndSettle();
+    expect(find.text('Mobile Number'), findsOneWidget);
+
+    // Still disabled without operator & circle
+    continueBtn = tester.widget<ElevatedButton>(find.byType(ElevatedButton));
+    expect(continueBtn.onPressed, isNull);
+
+    // Select Operator
     await tester.tap(find.text('Select Operator'));
     await tester.pumpAndSettle();
     expect(find.text('Search Operator...'), findsOneWidget);
+    await tester.tap(find.text('Airtel'));
+    await tester.pumpAndSettle();
+
+    // Still disabled without circle
+    continueBtn = tester.widget<ElevatedButton>(find.byType(ElevatedButton));
+    expect(continueBtn.onPressed, isNull);
+
+    // Select Circle
+    await tester.tap(find.text('Select Circle'));
+    await tester.pumpAndSettle();
+    expect(find.text('Search Circle...'), findsOneWidget);
+    await tester.tap(find.text('Delhi'));
+    await tester.pumpAndSettle();
+
+    // Now Continue is enabled
+    continueBtn = tester.widget<ElevatedButton>(find.byType(ElevatedButton));
+    expect(continueBtn.onPressed, isNotNull);
+
+    // Tap Continue -> navigates to RechargePlansScreen
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
     expect(find.text('Airtel'), findsOneWidget);
-    expect(find.text('Jio'), findsOneWidget);
-    expect(find.text('Vi'), findsOneWidget);
+    expect(find.text('1234567890'), findsOneWidget);
+    expect(find.text('Delhi • Prepaid'), findsOneWidget);
   });
 
   testWidgets('RechargePlansScreen renders and filters correctly', (WidgetTester tester) async {
